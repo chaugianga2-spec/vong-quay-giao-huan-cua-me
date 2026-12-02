@@ -161,7 +161,7 @@
       ];
       this.harpIndex = 0;
       this.harpDirection = 1; // 1 = đi lên, -1 = đi xuống
-      this.lastHarpTime = 0;
+      this.lastHarpTime = -1;
     }
 
     /** Khởi tạo AudioContext cùng bộ nén động nhẹ để nhiều nốt đàn hạc ngân chồng lên nhau vẫn trong trẻo */
@@ -173,14 +173,14 @@
         this.ctx = new AudioCtx();
 
         const compressor = this.ctx.createDynamicsCompressor();
-        compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
-        compressor.knee.setValueAtTime(18, this.ctx.currentTime);
-        compressor.ratio.setValueAtTime(4, this.ctx.currentTime);
+        compressor.threshold.setValueAtTime(-12, this.ctx.currentTime);
+        compressor.knee.setValueAtTime(16, this.ctx.currentTime);
+        compressor.ratio.setValueAtTime(3.5, this.ctx.currentTime);
         compressor.attack.setValueAtTime(0.005, this.ctx.currentTime);
         compressor.release.setValueAtTime(0.18, this.ctx.currentTime);
 
         const masterGain = this.ctx.createGain();
-        masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
+        masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime);
 
         compressor.connect(masterGain);
         masterGain.connect(this.ctx.destination);
@@ -196,7 +196,7 @@
     resetHarpSequence() {
       this.harpIndex = 0;
       this.harpDirection = 1;
-      this.lastHarpTime = 0;
+      this.lastHarpTime = -1;
     }
 
     /**
@@ -272,9 +272,9 @@
       const ctx = this.ensureContext();
       if (!ctx) return;
 
-      const now = ctx.currentTime;
+      const now = ctx.currentTime + 0.005;
       // Giãn nhẹ tối thiểu 32ms khi vòng quay ở tốc độ tối đa để các nốt ngân vang trong trẻo
-      if (now - this.lastHarpTime < 0.032) return;
+      if (this.lastHarpTime >= 0 && now - this.lastHarpTime < 0.032) return;
       this.lastHarpTime = now;
 
       const freq = this.pentatonicScale[this.harpIndex];
@@ -289,9 +289,9 @@
 
       // Khi quay rất nhanh giảm nhẹ biên độ từng nốt để tổng âm lượng hòa quyện dịu êm
       const clampedSpeed = Math.min(1, Math.max(0, speedRatio));
-      const noteVolume = 0.145 - clampedSpeed * 0.04;
+      const noteVolume = 0.22 - clampedSpeed * 0.05;
 
-      this.playHarpNote(freq, now, 0.45, noteVolume, false);
+      this.playHarpNote(freq, now, 0.45, noteVolume, true);
     }
 
     /**
@@ -303,11 +303,11 @@
       if (!ctx) return;
 
       const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 -> E5 -> G5 -> C6
-      const now = ctx.currentTime;
+      const now = ctx.currentTime + 0.005;
 
       notes.forEach((freq, idx) => {
         const start = now + idx * 0.08;
-        this.playHarpNote(freq, start, 1.2, 0.15, true);
+        this.playHarpNote(freq, start, 1.2, 0.22, true);
       });
     }
 
@@ -319,26 +319,26 @@
       const ctx = this.ensureContext();
       if (!ctx) return;
 
-      const now = ctx.currentTime;
+      const now = ctx.currentTime + 0.005;
 
       // Chuỗi 1: Hợp âm rải Pha trưởng (F4 -> A4 -> C5 -> F5)
       const phraseF = [349.23, 440.00, 523.25, 698.46];
       phraseF.forEach((freq, idx) => {
-        this.playHarpNote(freq, now + idx * 0.085, 0.85, 0.13, true);
+        this.playHarpNote(freq, now + idx * 0.085, 0.85, 0.19, true);
       });
 
       // Chuỗi 2: Hợp âm rải Sol trưởng (G4 -> B4 -> D5 -> G5)
       const phraseG = [392.00, 493.88, 587.33, 783.99];
       const startG = now + 0.42;
       phraseG.forEach((freq, idx) => {
-        this.playHarpNote(freq, startG + idx * 0.085, 0.9, 0.14, true);
+        this.playHarpNote(freq, startG + idx * 0.085, 0.9, 0.21, true);
       });
 
       // Kết thúc: Hợp âm Đô trưởng sáng rạng (C5 - E5 - G5 - C6) rải rất nhẹ và ngân vang dịu dàng
       const chordC = [523.25, 659.25, 783.99, 1046.50];
       const startC = now + 0.86;
       chordC.forEach((freq, idx) => {
-        this.playHarpNote(freq, startC + idx * 0.04, 1.85, 0.15, true);
+        this.playHarpNote(freq, startC + idx * 0.04, 1.85, 0.22, true);
       });
     }
 
