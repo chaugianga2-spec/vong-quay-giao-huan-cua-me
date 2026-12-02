@@ -138,144 +138,218 @@
   const TWO_PI = Math.PI * 2;
 
   /* ==========================================================================
-     2. TRÌNH TẠO ÂM THANH BẰNG WEB AUDIO API (KHÔNG PHỤ THUỘC FILE NGOÀI)
+     2. HỆ THỐNG ÂM THANH THIÊN THƯỢNG (CELESTIAL HARP & CRYSTAL CHIMES)
+        Sử dụng Web Audio API thuần — không phụ thuộc file âm thanh ngoài
      ========================================================================== */
   class SoundManager {
     constructor() {
       this.ctx = null;
+      this.masterBus = null;
       this.enabled = true;
+
+      // Thang âm ngũ cung Trưởng cao vút, tươi sáng cho hiệu ứng lướt dây đàn hạc (glissando)
+      // C5, D5, E5, G5, A5, C6, D6, E6
+      this.pentatonicScale = [
+        523.25,  // C5
+        587.33,  // D5
+        659.25,  // E5
+        783.99,  // G5
+        880.00,  // A5
+        1046.50, // C6
+        1174.66, // D6
+        1318.51, // E6
+      ];
+      this.harpIndex = 0;
+      this.harpDirection = 1; // 1 = đi lên, -1 = đi xuống
+      this.lastHarpTime = 0;
     }
 
-    /** Khởi tạo hoặc kích hoạt lại AudioContext sau tương tác đầu tiên của người dùng */
+    /** Khởi tạo AudioContext cùng bộ nén động nhẹ để nhiều nốt đàn hạc ngân chồng lên nhau vẫn trong trẻo */
     ensureContext() {
       if (!this.enabled) return null;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
+
+        const compressor = this.ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
+        compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+        compressor.ratio.setValueAtTime(4, this.ctx.currentTime);
+        compressor.attack.setValueAtTime(0.005, this.ctx.currentTime);
+        compressor.release.setValueAtTime(0.18, this.ctx.currentTime);
+
+        const masterGain = this.ctx.createGain();
+        masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
+
+        compressor.connect(masterGain);
+        masterGain.connect(this.ctx.destination);
+        this.masterBus = compressor;
       }
       if (this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => { });
+        this.ctx.resume().catch(() => {});
       }
       return this.ctx;
     }
 
-    /** Tiếng "tick-tock" ngắn vui tai mỗi khi một vạch ô đi qua kim chỉ định */
+    /** Đặt lại vị trí dây đàn hạc về nốt C5 mỗi khi bắt đầu lượt quay mới */
+    resetHarpSequence() {
+      this.harpIndex = 0;
+      this.harpDirection = 1;
+      this.lastHarpTime = 0;
+    }
+
+    /**
+     * Phát một nốt đàn hạc / chuông pha lê êm dịu:
+     * - Sóng sine chủ đạo trong trẻo + lớp triangle rất nhẹ tạo độ ấm
+     * - Tùy chọn âm bồi pha lê ở quãng 8 trên (shimmer)
+     * - Fade-in 0.015s chống tiếng "bụp" & exponential fade-out ngân vang tự nhiên
+     */
+    playHarpNote(freq, startTime, duration = 0.45, volume = 0.14, shimmer = false) {
+      const ctx = this.ensureContext();
+      if (!ctx || !this.masterBus) return;
+
+      const attack = 0.015;
+      const safeDur = Math.max(duration, attack + 0.05);
+
+      // Lớp 1: Sóng Sine tinh khiết (chủ đạo)
+      const sineOsc = ctx.createOscillator();
+      const sineGain = ctx.createGain();
+      sineOsc.type = "sine";
+      sineOsc.frequency.setValueAtTime(freq, startTime);
+
+      sineGain.gain.setValueAtTime(0.0001, startTime);
+      sineGain.gain.linearRampToValueAtTime(volume, startTime + attack);
+      sineGain.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDur);
+
+      sineOsc.connect(sineGain);
+      sineGain.connect(this.masterBus);
+      sineOsc.start(startTime);
+      sineOsc.stop(startTime + safeDur + 0.03);
+
+      // Lớp 2: Sóng Triangle ở âm lượng rất nhỏ tạo độ ấm cho tiếng dây đàn hạc
+      const triOsc = ctx.createOscillator();
+      const triGain = ctx.createGain();
+      triOsc.type = "triangle";
+      triOsc.frequency.setValueAtTime(freq, startTime);
+
+      const warmVol = volume * 0.22;
+      const warmDur = Math.max(attack + 0.05, safeDur * 0.65);
+      triGain.gain.setValueAtTime(0.0001, startTime);
+      triGain.gain.linearRampToValueAtTime(warmVol, startTime + attack);
+      triGain.gain.exponentialRampToValueAtTime(0.0001, startTime + warmDur);
+
+      triOsc.connect(triGain);
+      triGain.connect(this.masterBus);
+      triOsc.start(startTime);
+      triOsc.stop(startTime + warmDur + 0.03);
+
+      // Lớp 3 (tùy chọn): Ánh chuông pha lê rất mảnh ở quãng 8 trên
+      if (shimmer) {
+        const chimeOsc = ctx.createOscillator();
+        const chimeGain = ctx.createGain();
+        chimeOsc.type = "sine";
+        chimeOsc.frequency.setValueAtTime(freq * 2, startTime);
+
+        const shimmerVol = volume * 0.08;
+        const shimmerDur = Math.max(attack + 0.05, safeDur * 0.45);
+        chimeGain.gain.setValueAtTime(0.0001, startTime);
+        chimeGain.gain.linearRampToValueAtTime(shimmerVol, startTime + attack);
+        chimeGain.gain.exponentialRampToValueAtTime(0.0001, startTime + shimmerDur);
+
+        chimeOsc.connect(chimeGain);
+        chimeGain.connect(this.masterBus);
+        chimeOsc.start(startTime);
+        chimeOsc.stop(startTime + shimmerDur + 0.03);
+      }
+    }
+
+    /**
+     * 1. Âm thanh khi vòng quay đang chạy:
+     * Lướt dây đàn hạc thiên thượng theo thang âm ngũ cung Trưởng đi lên rồi đi xuống
+     */
     playTick(speedRatio = 0.5) {
       const ctx = this.ensureContext();
       if (!ctx) return;
 
       const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      // Giãn nhẹ tối thiểu 32ms khi vòng quay ở tốc độ tối đa để các nốt ngân vang trong trẻo
+      if (now - this.lastHarpTime < 0.032) return;
+      this.lastHarpTime = now;
 
-      // Thay đổi nhẹ cao độ theo tốc độ quay cho cảm giác chân thực
-      const baseFreq = 680 + Math.min(1, Math.max(0, speedRatio)) * 260;
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(240, now + 0.032);
+      const freq = this.pentatonicScale[this.harpIndex];
 
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.18, now + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+      // Di chuyển chỉ số lên rồi xuống mượt mà (ping-pong harp glissando)
+      if (this.harpIndex >= this.pentatonicScale.length - 1) {
+        this.harpDirection = -1;
+      } else if (this.harpIndex <= 0) {
+        this.harpDirection = 1;
+      }
+      this.harpIndex += this.harpDirection;
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
+      // Khi quay rất nhanh giảm nhẹ biên độ từng nốt để tổng âm lượng hòa quyện dịu êm
+      const clampedSpeed = Math.min(1, Math.max(0, speedRatio));
+      const noteVolume = 0.145 - clampedSpeed * 0.04;
 
-      osc.start(now);
-      osc.stop(now + 0.04);
+      this.playHarpNote(freq, now, 0.45, noteVolume, false);
     }
 
-    /** Âm thanh chuông nhẹ khi vòng quay dừng hẳn ở ô trúng thưởng */
+    /**
+     * 2. Âm thanh khi vòng quay dừng lại (Hợp âm mở ra phước lành):
+     * Hợp âm rải 4 nốt lấp lánh C5 -> E5 -> G5 -> C6 cách nhau 0.08s, ngân vang 1.2s
+     */
     playStopChime() {
       const ctx = this.ensureContext();
       if (!ctx) return;
 
-      const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 -> E5 -> G5 -> C6
       const now = ctx.currentTime;
 
       notes.forEach((freq, idx) => {
-        const start = now + idx * 0.075;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, start);
-
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(start);
-        osc.stop(start + 0.3);
+        const start = now + idx * 0.08;
+        this.playHarpNote(freq, start, 1.2, 0.15, true);
       });
     }
 
-    /** Nhạc chiến thắng vui nhộn khi người chơi trả lời ĐÚNG */
+    /**
+     * 3. Âm thanh khi trả lời ĐÚNG (Giai điệu chúc phước):
+     * F4 -> A4 -> C5 -> F5 nối tiếp G4 -> B4 -> D5 -> G5 và kết ở hợp âm C5-E5-G5-C6 ngân vang
+     */
     playWin() {
       const ctx = this.ensureContext();
       if (!ctx) return;
 
-      const melody = [
-        { freq: 523.25, time: 0.0, dur: 0.14 },   // C5
-        { freq: 659.25, time: 0.11, dur: 0.14 },  // E5
-        { freq: 783.99, time: 0.22, dur: 0.14 },  // G5
-        { freq: 1046.5, time: 0.34, dur: 0.42 },  // C6
-      ];
       const now = ctx.currentTime;
 
-      melody.forEach((note) => {
-        const start = now + note.time;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+      // Chuỗi 1: Hợp âm rải Pha trưởng (F4 -> A4 -> C5 -> F5)
+      const phraseF = [349.23, 440.00, 523.25, 698.46];
+      phraseF.forEach((freq, idx) => {
+        this.playHarpNote(freq, now + idx * 0.085, 0.85, 0.13, true);
+      });
 
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(note.freq, start);
+      // Chuỗi 2: Hợp âm rải Sol trưởng (G4 -> B4 -> D5 -> G5)
+      const phraseG = [392.00, 493.88, 587.33, 783.99];
+      const startG = now + 0.42;
+      phraseG.forEach((freq, idx) => {
+        this.playHarpNote(freq, startG + idx * 0.085, 0.9, 0.14, true);
+      });
 
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.22, start + 0.018);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + note.dur);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(start);
-        osc.stop(start + note.dur + 0.02);
+      // Kết thúc: Hợp âm Đô trưởng sáng rạng (C5 - E5 - G5 - C6) rải rất nhẹ và ngân vang dịu dàng
+      const chordC = [523.25, 659.25, 783.99, 1046.50];
+      const startC = now + 0.86;
+      chordC.forEach((freq, idx) => {
+        this.playHarpNote(freq, startC + idx * 0.04, 1.85, 0.15, true);
       });
     }
 
-    /** Âm thanh trầm nhẹ nhàng khi người chơi trả lời chưa chính xác */
+    /** Âm thanh nhẹ nhàng, êm dịu khi người chơi trả lời chưa chính xác */
     playWrong() {
       const ctx = this.ensureContext();
       if (!ctx) return;
 
-      const notes = [
-        { freq: 310, time: 0.0, dur: 0.15 },
-        { freq: 235, time: 0.13, dur: 0.22 },
-      ];
       const now = ctx.currentTime;
-
-      notes.forEach((note) => {
-        const start = now + note.time;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(note.freq, start);
-
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + note.dur);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(start);
-        osc.stop(start + note.dur + 0.02);
-      });
+      this.playHarpNote(329.63, now, 0.35, 0.12, false);         // E4
+      this.playHarpNote(293.66, now + 0.14, 0.48, 0.11, false);  // D4
     }
   }
 
@@ -1082,8 +1156,9 @@
     const activeItems = getActiveItems();
     if (state.isSpinning || activeItems.length === 0) return;
 
-    // Kích hoạt AudioContext ngay khi người chơi bấm nút QUAY
+    // Kích hoạt AudioContext và đưa đàn hạc về nốt C5 bắt đầu chuỗi lướt dây mới
     soundManager.ensureContext();
+    soundManager.resetHarpSequence();
 
     state.isSpinning = true;
     setSpinButtonsDisabled(true);
