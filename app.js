@@ -28,10 +28,12 @@
   const STORAGE_KEY_BRANDING = "lucky_wheel_heavenly_branding_v1";
 
   // Cấu hình giao diện & thương hiệu mặc định theo chủ đề Vương Quốc Nước Thiên Đàng
+  const BRANDING_SUBTITLE_VERSION = 2;
   const DEFAULT_BRANDING = {
     title: "Vòng Quay Giáo Huấn",
-    subtitle: "Hành Trình Khám Phá Vương Quốc Nước Thiên Đàng",
+    subtitle: "Chúng ta học bổn tánh thiên thượng trong sự dạy dỗ của tình yêu thương",
     avatar: "images/avatar.png",
+    subtitleVersion: BRANDING_SUBTITLE_VERSION,
   };
 
   // Bảng màu 13 múi hài hòa, tươi sáng và thanh khiết (Chủ đề Vương Quốc Nước Thiên Đàng)
@@ -718,18 +720,33 @@
     state.draftItems = state.allItems.map((item) => ({ ...item }));
   }
 
-  /** Đọc cấu hình Giao diện & Thương hiệu từ localStorage */
+  /** Đọc cấu hình Giao diện & Thương hiệu từ localStorage (tự động đồng bộ mô tả phụ mặc định mới) */
   function loadBrandingFromStorage() {
+    let needsSave = false;
     try {
       const raw = localStorage.getItem(STORAGE_KEY_BRANDING);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
+          const isNewSubtitleVersion = parsed.subtitleVersion === BRANDING_SUBTITLE_VERSION;
+          const resolvedSubtitle = isNewSubtitleVersion && typeof parsed.subtitle === "string"
+            ? parsed.subtitle.trim()
+            : DEFAULT_BRANDING.subtitle;
+
+          if (!isNewSubtitleVersion) {
+            needsSave = true;
+          }
+
           state.branding = {
             title: String(parsed.title || "").trim() || DEFAULT_BRANDING.title,
-            subtitle: typeof parsed.subtitle === "string" ? parsed.subtitle.trim() : DEFAULT_BRANDING.subtitle,
+            subtitle: resolvedSubtitle,
             avatar: typeof parsed.avatar === "string" ? parsed.avatar.trim() : DEFAULT_BRANDING.avatar,
+            subtitleVersion: BRANDING_SUBTITLE_VERSION,
           };
+
+          if (needsSave) {
+            saveBrandingToStorage();
+          }
           return;
         }
       }
@@ -737,6 +754,7 @@
       console.warn("Không thể đọc cấu hình thương hiệu từ localStorage:", err);
     }
     state.branding = { ...DEFAULT_BRANDING };
+    saveBrandingToStorage();
   }
 
   /** Lưu cấu hình Giao diện & Thương hiệu vào localStorage */
