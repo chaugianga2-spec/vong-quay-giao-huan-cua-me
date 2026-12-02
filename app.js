@@ -27,13 +27,14 @@
   const STORAGE_KEY_REMOVED = "lucky_wheel_13_giaohuan_removed_v2";
   const STORAGE_KEY_BRANDING = "lucky_wheel_heavenly_branding_v1";
 
-  // Cấu hình giao diện & thương hiệu mặc định theo chủ đề Vương Quốc Nước Thiên Đàng
-  const BRANDING_SUBTITLE_VERSION = 2;
+  // Cấu hình giao diện & thương hiệu mặc định (phiên bản v3 đồng bộ trên mọi thiết bị)
+  const BRANDING_VERSION = 3;
+  const OLD_DEFAULT_TITLES = ["Vòng Quay Giáo Huấn", "Vòng Quay May Mắn"];
   const DEFAULT_BRANDING = {
-    title: "Vòng Quay Giáo Huấn",
+    title: "Giáo Huấn của Mẹ",
     subtitle: "Chúng ta học bổn tánh thiên thượng trong sự dạy dỗ của tình yêu thương",
     avatar: "images/avatar.png",
-    subtitleVersion: BRANDING_SUBTITLE_VERSION,
+    subtitleVersion: BRANDING_VERSION,
   };
 
   // Bảng màu 13 múi hài hòa, tươi sáng và thanh khiết (Chủ đề Vương Quốc Nước Thiên Đàng)
@@ -720,7 +721,7 @@
     state.draftItems = state.allItems.map((item) => ({ ...item }));
   }
 
-  /** Đọc cấu hình Giao diện & Thương hiệu từ localStorage (tự động đồng bộ mô tả phụ mặc định mới) */
+  /** Đọc cấu hình Giao diện & Thương hiệu từ localStorage (tự động đồng bộ Tiêu đề & Mô tả mới trên mọi thiết bị) */
   function loadBrandingFromStorage() {
     let needsSave = false;
     try {
@@ -728,20 +729,27 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
-          const isNewSubtitleVersion = parsed.subtitleVersion === BRANDING_SUBTITLE_VERSION;
-          const resolvedSubtitle = isNewSubtitleVersion && typeof parsed.subtitle === "string"
-            ? parsed.subtitle.trim()
-            : DEFAULT_BRANDING.subtitle;
+          const rawTitle = String(parsed.title || "").trim();
+          const rawSub = typeof parsed.subtitle === "string" ? parsed.subtitle.trim() : "";
 
-          if (!isNewSubtitleVersion) {
+          // Nếu máy người dùng vẫn còn lưu tiêu đề/mô tả cũ, tự động cập nhật sang nội dung mới
+          const hasOldTitle = !rawTitle || OLD_DEFAULT_TITLES.includes(rawTitle);
+          const hasOldSubtitle =
+            parsed.subtitleVersion !== BRANDING_VERSION ||
+            rawSub.includes("Hành Trình Khám Phá");
+
+          const resolvedTitle = hasOldTitle ? DEFAULT_BRANDING.title : rawTitle;
+          const resolvedSubtitle = hasOldSubtitle ? DEFAULT_BRANDING.subtitle : rawSub;
+
+          if (hasOldTitle || hasOldSubtitle) {
             needsSave = true;
           }
 
           state.branding = {
-            title: String(parsed.title || "").trim() || DEFAULT_BRANDING.title,
+            title: resolvedTitle,
             subtitle: resolvedSubtitle,
             avatar: typeof parsed.avatar === "string" ? parsed.avatar.trim() : DEFAULT_BRANDING.avatar,
-            subtitleVersion: BRANDING_SUBTITLE_VERSION,
+            subtitleVersion: BRANDING_VERSION,
           };
 
           if (needsSave) {
@@ -786,7 +794,10 @@
      5. TRUY XUẤT CÁC PHẦN TỬ GIAO DIỆN (DOM ELEMENTS)
      ========================================================================== */
   const dom = {
-    // Thanh tiêu đề, Thương hiệu & Tab
+    // Thanh tiêu đề, Thương hiệu, Menu thu gọn & Tab
+    appHeader: document.querySelector(".app-header"),
+    headerMenuToggleBtn: document.getElementById("headerMenuToggleBtn"),
+    headerControlDrawer: document.getElementById("headerControlDrawer"),
     brandTitle: document.getElementById("brandTitle"),
     brandSubtitle: document.getElementById("brandSubtitle"),
     headerAvatarImg: document.getElementById("headerAvatarImg"),
@@ -1977,8 +1988,21 @@
   }
 
   /* ==========================================================================
-     11. CHUYỂN TAB, CHẾ ĐỘ TRÌNH CHIẾU & CẬP NHẬT GIAO DIỆN KHU VỰC CHƠI
+     11. MENU THU GỌN HEADER, CHUYỂN TAB & CHẾ ĐỘ TRÌNH CHIẾU
      ========================================================================== */
+
+  /** Đóng hoặc mở thanh điều khiển 4 nút trên Header */
+  function setHeaderMenuOpen(isOpen) {
+    dom.headerControlDrawer.classList.toggle("is-open", isOpen);
+    dom.headerControlDrawer.setAttribute("aria-hidden", String(!isOpen));
+    dom.headerMenuToggleBtn.classList.toggle("is-open", isOpen);
+    dom.headerMenuToggleBtn.setAttribute("aria-expanded", String(isOpen));
+  }
+
+  function toggleHeaderMenu() {
+    const currentlyOpen = dom.headerControlDrawer.classList.contains("is-open");
+    setHeaderMenuOpen(!currentlyOpen);
+  }
 
   /** Chuyển đổi giữa 2 khu vực: 'play' và 'settings' */
   function switchTab(tabName) {
@@ -1995,6 +2019,9 @@
 
     dom.panelPlay.classList.toggle("is-active", isPlay);
     dom.panelSettings.classList.toggle("is-active", !isPlay);
+
+    // Tự động thu gọn thanh Menu sau khi chọn tab
+    setHeaderMenuOpen(false);
 
     if (isPlay) {
       // Tính lại kích thước Canvas phòng trường hợp cửa sổ vừa đổi kích thước khi ở tab Cài đặt
@@ -2016,6 +2043,9 @@
       dom.presentationLabel.textContent = "Trình chiếu";
       showToast("Đã thoát Chế độ Trình chiếu. Bạn có thể mở lại phần Cài đặt.", "info");
     }
+
+    // Thu gọn thanh Menu ngay sau khi chuyển chế độ Trình chiếu
+    setHeaderMenuOpen(false);
 
     // Vẽ lại vòng quay theo kích thước mới (lớn hơn khi trình chiếu)
     requestAnimationFrame(() => resizeWheelCanvas());
@@ -2073,6 +2103,21 @@
      12. ĐĂNG KÝ SỰ KIỆN & KHỞI CHẠY ỨNG DỤNG
      ========================================================================== */
   function bindEvents() {
+    // Bật/tắt thanh Menu điều khiển thu gọn & tự đóng khi bấm ra ngoài Header
+    dom.headerMenuToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleHeaderMenu();
+    });
+    document.addEventListener("click", (e) => {
+      if (
+        dom.headerControlDrawer.classList.contains("is-open") &&
+        dom.appHeader &&
+        !dom.appHeader.contains(e.target)
+      ) {
+        setHeaderMenuOpen(false);
+      }
+    });
+
     // Chuyển tab
     dom.tabPlay.addEventListener("click", () => switchTab("play"));
     dom.tabSettings.addEventListener("click", () => switchTab("settings"));
@@ -2211,10 +2256,16 @@
       const congratsModalOpen = !dom.congratsModal.classList.contains("hidden");
       const modalOpen = answerModalOpen || congratsModalOpen;
 
-      if (e.key === "Escape" && modalOpen) {
-        if (congratsModalOpen) closeCongratsModal();
-        if (answerModalOpen) closeAnswerModal();
-        return;
+      if (e.key === "Escape") {
+        if (modalOpen) {
+          if (congratsModalOpen) closeCongratsModal();
+          if (answerModalOpen) closeAnswerModal();
+          return;
+        }
+        if (dom.headerControlDrawer.classList.contains("is-open")) {
+          setHeaderMenuOpen(false);
+          return;
+        }
       }
 
       const activeTag = document.activeElement ? document.activeElement.tagName : "";
