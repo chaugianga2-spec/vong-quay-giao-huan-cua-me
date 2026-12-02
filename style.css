@@ -391,40 +391,39 @@ select {
   box-shadow: 0 6px 16px rgba(2, 132, 199, 0.3);
 }
 
-/* Thanh điều khiển phụ chứa 4 nút — mặc định ẩn hoàn toàn, xổ xuống mượt khi bấm "Menu" */
+/* Thanh điều khiển phụ chứa 4 nút — mặc định ẩn hoàn toàn (tương thích 100% Safari iOS & Zalo) */
 .control-drawer {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  visibility: hidden;
-  transition: grid-template-rows 0.26s ease, opacity 0.22s ease, visibility 0.26s ease;
-  border-top: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.92);
+  display: none;
+  border-top: 1px solid var(--gold-border);
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .control-drawer.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  visibility: visible;
-  border-top-color: var(--gold-border);
+  display: block;
+  animation: drawerSlideDown 0.22s ease;
+}
+
+@keyframes drawerSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .control-drawer-inner {
-  overflow: hidden;
   max-width: 1140px;
   width: 100%;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 12px 20px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  transition: padding 0.26s ease;
-}
-
-.control-drawer.is-open .control-drawer-inner {
-  padding: 12px 20px 14px;
 }
 
 .header-actions {
@@ -742,17 +741,19 @@ body.presentation-mode .btn-presentation {
 
 .wheel-wrapper {
   position: relative;
-  width: min(86vw, 480px);
-  height: min(86vw, 480px);
+  width: 460px;
+  height: 460px;
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 8px;
+  margin: 8px auto 0;
 }
 
 body.presentation-mode .wheel-wrapper {
-  width: min(86vw, 530px);
-  height: min(86vw, 530px);
+  width: 500px;
+  height: 500px;
+  max-width: 100%;
 }
 
 .wheel-canvas {
@@ -1894,14 +1895,14 @@ body.presentation-mode .wheel-wrapper {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .header-inner {
     padding: 10px 14px;
     gap: 10px;
   }
 
   .brand-text h1 {
-    font-size: 1.05rem;
+    font-size: 1.04rem;
   }
 
   .brand-subtitle {
@@ -1919,7 +1920,7 @@ body.presentation-mode .wheel-wrapper {
     font-size: 0.84rem;
   }
 
-  .control-drawer.is-open .control-drawer-inner {
+  .control-drawer-inner {
     padding: 12px 14px 14px;
     flex-direction: column;
     align-items: stretch;
@@ -1943,13 +1944,34 @@ body.presentation-mode .wheel-wrapper {
   }
 
   .app-main {
-    padding: 16px 12px 44px;
+    padding: 14px 10px 32px;
+    max-width: 100%;
   }
 
   .wheel-stage-card,
   .settings-card {
-    padding: 18px 14px 22px;
-    border-radius: 20px;
+    padding: 16px 12px 20px;
+    border-radius: 18px;
+    max-width: 100%;
+  }
+
+  .spin-controls {
+    width: 100%;
+  }
+
+  .wheel-center-btn {
+    width: 64px;
+    height: 64px;
+    font-size: 0.88rem;
+    border-width: 3.5px;
+  }
+
+  .btn-spin {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 13px 18px;
+    font-size: 1.02rem;
   }
 
   .branding-avatar-panel {
@@ -1966,20 +1988,6 @@ body.presentation-mode .wheel-wrapper {
     justify-content: center;
   }
 
-  .wheel-center-btn {
-    width: 68px;
-    height: 68px;
-    font-size: 0.9rem;
-    border-width: 3.5px;
-  }
-
-  .btn-spin {
-    width: 100%;
-    min-width: 0;
-    padding: 14px 20px;
-    font-size: 1.05rem;
-  }
-
   .settings-footer {
     flex-direction: column;
     align-items: stretch;
@@ -1992,6 +2000,7 @@ body.presentation-mode .wheel-wrapper {
 
   /* Modal trên điện thoại */
   .modal-card {
+    max-width: 100%;
     padding: 18px 16px 16px;
     border-radius: 20px;
   }

@@ -618,6 +618,7 @@
     isPresentationMode: false,
     isAnswersMasked: false,
     currentRotation: 0,   // Góc xoay hiện tại của vòng quay (radian)
+    wheelCssSize: 320,    // Kích thước dương an toàn của Canvas trên mọi màn hình
     correctCount: 0,      // Số câu trả lời đúng trong phiên
     currentWinningItem: null,
     currentWinningColor: "#0284C7",
@@ -646,13 +647,20 @@
    *  4. Tự động loại bỏ tất cả các dấu câu (chấm, phẩy, ngoặc kép, chấm hỏi, gạch ngang...)
    *  5. Gộp nhiều khoảng trắng/xuống dòng liên tiếp thành 1 dấu cách và xóa khoảng trắng thừa 2 đầu
    */
+  // Ký tự dấu câu tiêu chuẩn (tương thích 100% Safari iOS & trình duyệt Zalo, không dùng \p{P})
+  const PUNCTUATION_REGEX = /[.,;:!?'"“”‘’«»„…()[\]{}\-–—/\\`~@#$%^&*+=|<>]+/g;
+  const TOKEN_PUNCT_REGEX = /^([.,;:!?'"“”‘’«»„…()[\]{}\-–—/\\]*)(.*?)([.,;:!?'"“”‘’«»„…()[\]{}\-–—/\\]*)$/;
+
   function normalizeAnswer(text) {
-    return String(text || "")
-      .normalize("NFC")
+    let str = String(text || "");
+    if (typeof str.normalize === "function") {
+      str = str.normalize("NFC");
+    }
+    return str
       .replace(/[\u00D0\u0189]/g, "Đ")
       .replace(/\u00F0/g, "đ")
       .toLowerCase()
-      .replace(/[\p{P}.,;:!?'"“”‘’«»„…()[\]{}\-–—/\\]+/gu, " ")
+      .replace(PUNCTUATION_REGEX, " ")
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -678,21 +686,24 @@
       if (savedItemsRaw) {
         const parsed = JSON.parse(savedItemsRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          state.allItems = parsed.map((item) => {
-            const id = item.id || generateId();
-            let image = typeof item.image === "string" ? item.image.trim() : undefined;
-            // Tự động gán đường dẫn ảnh mặc định nếu bản lưu v2 trước đó chưa có trường image
-            if (image === undefined) {
-              image = defaultImageById.get(id) || "";
-              needsSave = true;
-            }
-            return {
-              id,
-              label: String(item.label || "").trim(),
-              image,
-              answer: String(item.answer || "").trim(),
-            };
-          }).filter((item) => item.label && item.answer);
+          state.allItems = parsed
+            .filter((item) => item && typeof item === "object")
+            .map((item) => {
+              const id = item.id || generateId();
+              let image = typeof item.image === "string" ? item.image.trim() : undefined;
+              // Tự động gán đường dẫn ảnh mặc định nếu bản lưu v2 trước đó chưa có trường image
+              if (image === undefined) {
+                image = defaultImageById.get(id) || "";
+                needsSave = true;
+              }
+              return {
+                id,
+                label: String(item.label || "").trim(),
+                image,
+                answer: String(item.answer || "").trim(),
+              };
+            })
+            .filter((item) => item.label && item.answer);
         }
       }
 
@@ -703,7 +714,9 @@
         }
       }
     } catch (err) {
-      console.warn("Không thể đọc dữ liệu từ localStorage:", err);
+      console.warn("Không thể đọc dữ liệu từ localStorage, tự động khôi phục mặc định:", err);
+      state.allItems = [];
+      state.removedIds = [];
     }
 
     // Nếu chưa có dữ liệu v2 nào, nạp ngay bộ 13 Giáo huấn mặc định và ghi vào localStorage
@@ -814,6 +827,8 @@
     // Khu vực Chơi
     restoreBar: document.getElementById("restoreBar"),
     restoreRemovedBtn: document.getElementById("restoreRemovedBtn"),
+    wheelStageCard: document.querySelector(".wheel-stage-card"),
+    wheelWrapper: document.querySelector(".wheel-wrapper"),
     wheelEmptyState: document.getElementById("wheelEmptyState"),
     emptyRestoreBtn: document.getElementById("emptyRestoreBtn"),
     emptyGoSettingsBtn: document.getElementById("emptyGoSettingsBtn"),
@@ -913,16 +928,45 @@
     return Math.floor(relativeAngle / sliceAngle) % count;
   }
 
-  /** Điều chỉnh kích thước Canvas sắc nét theo mật độ điểm ảnh (HiDPI / Retina) */
+  /**
+   * Tính kích thước dương an toàn cho vòng quay trên mọi màn hình (kể cả Safari iOS & Zalo Browser)
+   * Tuyệt đối không để kích thước hoặc bán kính bằng 0 / âm khi clientWidth chưa kịp tính.
+   */
+  function getSafeWheelSize() {
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 360;
+    const stageWidth = dom.wheelStageCard && dom.wheelStageCard.clientWidth > 0
+      ? dom.wheelStageCard.clientWidth - 28
+      : 0;
+    const viewportSafe = Math.max(240, viewportWidth - 40);
+    const containerWidth = stageWidth > 0 ? Math.min(stageWidth, viewportSafe) : viewportSafe;
+    const maxLimit = state.isPresentationMode ? 500 : 480;
+    const minLimit = Math.min(280, viewportSafe);
+    return Math.max(minLimit, Math.min(Math.floor(containerWidth), maxLimit));
+  }
+
+  /** Điều chỉnh kích thước Canvas sắc nét theo mật độ điểm ảnh (HiDPI / Retina trên iPhone & Android) */
   function resizeWheelCanvas() {
-    const rect = dom.wheelCanvas.getBoundingClientRect();
-    const cssSize = Math.max(240, Math.round(rect.width || 440));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    if (!dom.wheelCanvas || !wheelCtx) return;
 
-    dom.wheelCanvas.width = Math.round(cssSize * dpr);
-    dom.wheelCanvas.height = Math.round(cssSize * dpr);
+    const cssSize = getSafeWheelSize();
+    state.wheelCssSize = cssSize;
+
+    // Gán kích thước tường minh cho khung bọc & Canvas để Safari iOS / Zalo WebView không bị co về 0px
+    if (dom.wheelWrapper) {
+      dom.wheelWrapper.style.width = cssSize + "px";
+      dom.wheelWrapper.style.height = cssSize + "px";
+    }
+    dom.wheelCanvas.style.width = cssSize + "px";
+    dom.wheelCanvas.style.height = cssSize + "px";
+
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
+    const targetPixelSize = Math.round(cssSize * dpr);
+    if (dom.wheelCanvas.width !== targetPixelSize || dom.wheelCanvas.height !== targetPixelSize) {
+      dom.wheelCanvas.width = targetPixelSize;
+      dom.wheelCanvas.height = targetPixelSize;
+    }
+
     wheelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
     drawWheel(cssSize);
   }
 
@@ -936,15 +980,16 @@
     return shortened + "…";
   }
 
-  /** Vẽ toàn bộ vòng quay Chiếc nón may mắn */
+  /** Vẽ toàn bộ vòng quay Chiếc nón may mắn (chỉ dùng API Canvas chuẩn, không dùng ctx.roundRect) */
   function drawWheel(explicitSize) {
+    if (!dom.wheelCanvas || !wheelCtx) return;
+
     const activeItems = getActiveItems();
-    const rect = dom.wheelCanvas.getBoundingClientRect();
-    const size = explicitSize || Math.max(240, Math.round(rect.width || 440));
+    const size = Math.max(240, Math.round(explicitSize || state.wheelCssSize || getSafeWheelSize()));
     const center = size / 2;
-    const outerRadius = size / 2 - 6;
+    const outerRadius = Math.max(80, size / 2 - 6);
     const rimThickness = Math.max(12, size * 0.036);
-    const wheelRadius = outerRadius - rimThickness;
+    const wheelRadius = Math.max(60, outerRadius - rimThickness);
 
     wheelCtx.clearRect(0, 0, size, size);
 
@@ -1429,8 +1474,8 @@
     // 1. Tách đáp án mẫu thành mảng token (giữ nguyên dấu câu/chữ hoa gốc để hiển thị đẹp)
     const rawTokens = String(expectedRaw || "").trim().split(/\s+/).filter(Boolean);
     const sampleTokens = rawTokens.map((raw) => {
-      // Tách dấu câu đầu/cuối ra khỏi phần chữ chính để gạch chân đỏ ôm gọn chữ
-      const match = raw.match(/^([\p{P}.,;:!?'"“”‘’«»„…()[\]{}\-–—/\\]*)(.*?)([\p{P}.,;:!?'"“”‘’«»„…()[\]{}\-–—/\\]*)$/u);
+      // Tách dấu câu đầu/cuối ra khỏi phần chữ chính để gạch chân đỏ ôm gọn chữ (tương thích 100% Safari iOS)
+      const match = raw.match(TOKEN_PUNCT_REGEX);
       const leading = match ? match[1] : "";
       const core = match && match[2] ? match[2] : raw;
       const trailing = match ? match[3] : "";
@@ -2292,6 +2337,18 @@
         resizeWheelCanvas();
       }
     });
+    window.addEventListener("orientationchange", () => {
+      setTimeout(() => {
+        if (dom.panelPlay.classList.contains("is-active")) {
+          resizeWheelCanvas();
+        }
+      }, 150);
+    });
+    window.addEventListener("load", () => {
+      if (dom.panelPlay.classList.contains("is-active")) {
+        resizeWheelCanvas();
+      }
+    });
   }
 
   /** Khởi tạo toàn bộ ứng dụng và tải trước toàn bộ hình ảnh trước khi vẽ hoàn chỉnh */
@@ -2302,6 +2359,18 @@
     renderSettingsEditor();
     bindEvents();
     refreshPlayArea();
+
+    // Đảm bảo vẽ lại sau 100ms & 350ms để tương thích tuyệt đối với Safari iOS & Zalo WebView
+    setTimeout(() => {
+      if (dom.panelPlay.classList.contains("is-active")) {
+        resizeWheelCanvas();
+      }
+    }, 100);
+    setTimeout(() => {
+      if (dom.panelPlay.classList.contains("is-active")) {
+        resizeWheelCanvas();
+      }
+    }, 350);
 
     // Tải trước (preload) toàn bộ hình ảnh rồi vẽ lại vòng quay sắc nét
     imageManager.preloadAll(state.allItems).then(() => {
