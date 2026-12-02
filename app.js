@@ -1991,8 +1991,9 @@
      11. MENU THU GỌN HEADER, CHUYỂN TAB & CHẾ ĐỘ TRÌNH CHIẾU
      ========================================================================== */
 
-  /** Đóng hoặc mở thanh điều khiển 4 nút trên Header */
+  /** Đóng hoặc mở thanh điều khiển 4 nút trên Header (an toàn nếu phần tử chưa tồn tại) */
   function setHeaderMenuOpen(isOpen) {
+    if (!dom.headerControlDrawer || !dom.headerMenuToggleBtn) return;
     dom.headerControlDrawer.classList.toggle("is-open", isOpen);
     dom.headerControlDrawer.setAttribute("aria-hidden", String(!isOpen));
     dom.headerMenuToggleBtn.classList.toggle("is-open", isOpen);
@@ -2000,6 +2001,7 @@
   }
 
   function toggleHeaderMenu() {
+    if (!dom.headerControlDrawer) return;
     const currentlyOpen = dom.headerControlDrawer.classList.contains("is-open");
     setHeaderMenuOpen(!currentlyOpen);
   }
@@ -2103,20 +2105,22 @@
      12. ĐĂNG KÝ SỰ KIỆN & KHỞI CHẠY ỨNG DỤNG
      ========================================================================== */
   function bindEvents() {
-    // Bật/tắt thanh Menu điều khiển thu gọn & tự đóng khi bấm ra ngoài Header
-    dom.headerMenuToggleBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleHeaderMenu();
-    });
-    document.addEventListener("click", (e) => {
-      if (
-        dom.headerControlDrawer.classList.contains("is-open") &&
-        dom.appHeader &&
-        !dom.appHeader.contains(e.target)
-      ) {
-        setHeaderMenuOpen(false);
-      }
-    });
+    // Bật/tắt thanh Menu điều khiển thu gọn & tự đóng khi bấm ra ngoài Header (kiểm tra an toàn null)
+    if (dom.headerMenuToggleBtn && dom.headerControlDrawer) {
+      dom.headerMenuToggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleHeaderMenu();
+      });
+      document.addEventListener("click", (e) => {
+        if (
+          dom.headerControlDrawer.classList.contains("is-open") &&
+          dom.appHeader &&
+          !dom.appHeader.contains(e.target)
+        ) {
+          setHeaderMenuOpen(false);
+        }
+      });
+    }
 
     // Chuyển tab
     dom.tabPlay.addEventListener("click", () => switchTab("play"));
@@ -2244,16 +2248,20 @@
     dom.showSampleAnswerBtn.addEventListener("click", handleShowSampleAnswer);
     dom.continueSpinBtn.addEventListener("click", closeAnswerModal);
 
-    // Popup 2: Modal Chúc Mừng riêng biệt
-    dom.congratsContinueBtn.addEventListener("click", closeCongratsModal);
-    dom.congratsModal.addEventListener("click", (e) => {
-      if (e.target === dom.congratsModal) closeCongratsModal();
-    });
+    // Popup 2: Modal Chúc Mừng riêng biệt (kiểm tra an toàn null)
+    if (dom.congratsContinueBtn) {
+      dom.congratsContinueBtn.addEventListener("click", closeCongratsModal);
+    }
+    if (dom.congratsModal) {
+      dom.congratsModal.addEventListener("click", (e) => {
+        if (e.target === dom.congratsModal) closeCongratsModal();
+      });
+    }
 
-    // Phím tắt tiện lợi: Space để quay khi đang ở khu vực chơi, Escape để đóng Modal
+    // Phím tắt tiện lợi: Space để quay khi đang ở khu vực chơi, Escape để đóng Modal / Menu
     window.addEventListener("keydown", (e) => {
-      const answerModalOpen = !dom.answerModal.classList.contains("hidden");
-      const congratsModalOpen = !dom.congratsModal.classList.contains("hidden");
+      const answerModalOpen = dom.answerModal && !dom.answerModal.classList.contains("hidden");
+      const congratsModalOpen = dom.congratsModal && !dom.congratsModal.classList.contains("hidden");
       const modalOpen = answerModalOpen || congratsModalOpen;
 
       if (e.key === "Escape") {
@@ -2262,7 +2270,7 @@
           if (answerModalOpen) closeAnswerModal();
           return;
         }
-        if (dom.headerControlDrawer.classList.contains("is-open")) {
+        if (dom.headerControlDrawer && dom.headerControlDrawer.classList.contains("is-open")) {
           setHeaderMenuOpen(false);
           return;
         }

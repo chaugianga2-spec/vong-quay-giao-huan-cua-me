@@ -3,12 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vòng Quay Giáo Huấn</title>
+  <title>Giáo Huấn của Mẹ</title>
+  <meta name="description" content="Chúng ta học bổn tánh thiên thượng trong sự dạy dỗ của tình yêu thương" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Giáo Huấn của Mẹ" />
+  <meta property="og:description" content="Chúng ta học bổn tánh thiên thượng trong sự dạy dỗ của tình yêu thương" />
   <!-- Phông chữ Open Sans từ Google Fonts (hỗ trợ đầy đủ tiếng Việt với các độ đậm 400-800) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <!-- Lớp hạt ánh sáng / ngôi sao nhỏ lấp lánh nhẹ ở nền bầu trời Thiên Đàng -->
@@ -48,62 +52,76 @@
           </span>
         </div>
         <div class="brand-text">
-          <h1 id="brandTitle">Vòng Quay Giáo Huấn</h1>
-          <p id="brandSubtitle" class="brand-subtitle">Hành Trình Khám Phá Vương Quốc Nước Thiên Đàng</p>
+          <h1 id="brandTitle">Giáo Huấn của Mẹ</h1>
+          <p id="brandSubtitle" class="brand-subtitle">Chúng ta học bổn tánh thiên thượng trong sự dạy dỗ của tình yêu thương</p>
         </div>
       </div>
 
-      <!-- Các nút điều khiển nhanh trên thanh tiêu đề (chữ thuần túy, tối giản) -->
-      <div class="header-actions">
-        <!-- Nút bật/tắt âm thanh -->
-        <button
-          id="soundToggleBtn"
-          type="button"
-          class="btn btn-ghost"
-          aria-pressed="true"
-          title="Bật hoặc tắt âm thanh"
-        >
-          <span id="soundLabel">Âm thanh</span>
-        </button>
-
-        <!-- Nút Chế độ Trình chiếu dành cho giáo viên -->
-        <button
-          id="presentationToggleBtn"
-          type="button"
-          class="btn btn-presentation"
-          aria-pressed="false"
-          title="Ẩn hoàn toàn phần cài đặt và đáp án mẫu để trình chiếu"
-        >
-          <span id="presentationLabel">Trình chiếu</span>
-        </button>
-      </div>
+      <!-- Nút bật/tắt thanh điều khiển thu gọn (chữ thuần túy, không icon) -->
+      <button
+        id="headerMenuToggleBtn"
+        type="button"
+        class="btn btn-menu-toggle"
+        aria-expanded="false"
+        aria-controls="headerControlDrawer"
+      >
+        Menu
+      </button>
     </div>
 
-    <!-- Thanh chuyển đổi 2 khu vực chính (tự ẩn khi bật Chế độ Trình chiếu) -->
-    <nav id="mainTabs" class="main-tabs" role="tablist" aria-label="Khu vực ứng dụng">
-      <button
-        id="tabPlay"
-        type="button"
-        role="tab"
-        class="tab-btn is-active"
-        aria-selected="true"
-        aria-controls="panelPlay"
-        data-tab="play"
-      >
-        <span>Bốc giáo huấn</span>
-      </button>
-      <button
-        id="tabSettings"
-        type="button"
-        role="tab"
-        class="tab-btn"
-        aria-selected="false"
-        aria-controls="panelSettings"
-        data-tab="settings"
-      >
-        <span>Cài đặt</span>
-      </button>
-    </nav>
+    <!-- Thanh / Bảng điều khiển phụ chứa 4 nút (mặc định ẩn hoàn toàn cho gọn gàng) -->
+    <div id="headerControlDrawer" class="control-drawer" aria-hidden="true">
+      <div class="control-drawer-inner">
+        <!-- Nhóm chuyển đổi 2 khu vực chính (tự ẩn khi bật Chế độ Trình chiếu) -->
+        <nav id="mainTabs" class="main-tabs" role="tablist" aria-label="Khu vực ứng dụng">
+          <button
+            id="tabPlay"
+            type="button"
+            role="tab"
+            class="tab-btn is-active"
+            aria-selected="true"
+            aria-controls="panelPlay"
+            data-tab="play"
+          >
+            <span>Bốc giáo huấn</span>
+          </button>
+          <button
+            id="tabSettings"
+            type="button"
+            role="tab"
+            class="tab-btn"
+            aria-selected="false"
+            aria-controls="panelSettings"
+            data-tab="settings"
+          >
+            <span>Cài đặt</span>
+          </button>
+        </nav>
+
+        <!-- Nhóm điều khiển nhanh: Âm thanh & Trình chiếu -->
+        <div class="header-actions">
+          <button
+            id="soundToggleBtn"
+            type="button"
+            class="btn btn-ghost"
+            aria-pressed="true"
+            title="Bật hoặc tắt âm thanh"
+          >
+            <span id="soundLabel">Âm thanh</span>
+          </button>
+
+          <button
+            id="presentationToggleBtn"
+            type="button"
+            class="btn btn-presentation"
+            aria-pressed="false"
+            title="Ẩn hoàn toàn phần cài đặt và đáp án mẫu để trình chiếu"
+          >
+            <span id="presentationLabel">Trình chiếu</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </header>
 
   <!-- Nội dung chính -->
@@ -258,7 +276,7 @@
                 id="brandTitleInput"
                 type="text"
                 class="editor-input"
-                placeholder="Vòng Quay Giáo Huấn"
+                placeholder="Giáo Huấn của Mẹ"
               />
             </div>
 
@@ -268,7 +286,7 @@
                 id="brandSubtitleInput"
                 type="text"
                 class="editor-input"
-                placeholder="Hành Trình Khám Phá Vương Quốc Nước Thiên Đàng"
+                placeholder="Chúng ta học bổn tánh thiên thượng trong sự dạy dỗ của tình yêu thương"
               />
             </div>
 
@@ -451,6 +469,6 @@
   <!-- Khung thông báo nhanh (Toast) -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
