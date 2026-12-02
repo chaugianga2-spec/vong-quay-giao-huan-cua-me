@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vòng Quay Giáo Huấn</title>
+  <!-- Phông chữ Open Sans từ Google Fonts (hỗ trợ đầy đủ tiếng Việt với các độ đậm 400-800) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Lớp hạt ánh sáng / ngôi sao nhỏ lấp lánh nhẹ ở nền bầu trời Thiên Đàng -->
+  <div class="celestial-sparkles" aria-hidden="true">
+    <span class="sparkle s1"></span>
+    <span class="sparkle s2"></span>
+    <span class="sparkle s3"></span>
+    <span class="sparkle s4"></span>
+    <span class="sparkle s5"></span>
+    <span class="sparkle s6"></span>
+    <span class="sparkle s7"></span>
+    <span class="sparkle s8"></span>
+    <span class="sparkle s9"></span>
+    <span class="sparkle s10"></span>
+    <span class="sparkle s11"></span>
+    <span class="sparkle s12"></span>
+  </div>
+
+  <!-- Canvas phủ toàn màn hình dùng cho hiệu ứng pháo giấy (confetti) khi trả lời đúng -->
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Thanh tiêu đề chính -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <!-- Avatar / Logo góc trái Header (hiển thị ảnh tùy chỉnh hoặc vương miện vàng mặc định) -->
+        <div id="headerAvatarWrap" class="brand-avatar-wrap">
+          <img id="headerAvatarImg" class="brand-avatar-img hidden" alt="Logo thương hiệu" />
+          <span id="headerAvatarFallback" class="brand-avatar-fallback" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 28L9.5 13L16.5 19.5L20 10L23.5 19.5L30.5 13L34 28H6Z" fill="#FFFBEB" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round"/>
+              <rect x="7" y="29.5" width="26" height="3.2" rx="1.6" fill="#FEF08A" stroke="#B45309" stroke-width="1.4"/>
+              <circle cx="20" cy="8" r="2.2" fill="#FFFBEB"/>
+              <circle cx="9" cy="11.5" r="1.8" fill="#FEF08A"/>
+              <circle cx="31" cy="11.5" r="1.8" fill="#FEF08A"/>
+            </svg>
+          </span>
+        </div>
+        <div class="brand-text">
+          <h1 id="brandTitle">Vòng Quay Giáo Huấn</h1>
+          <p id="brandSubtitle" class="brand-subtitle">Hành Trình Khám Phá Vương Quốc Nước Thiên Đàng</p>
+        </div>
+      </div>
+
+      <!-- Các nút điều khiển nhanh trên thanh tiêu đề (chữ thuần túy, tối giản) -->
+      <div class="header-actions">
+        <!-- Nút bật/tắt âm thanh -->
+        <button
+          id="soundToggleBtn"
+          type="button"
+          class="btn btn-ghost"
+          aria-pressed="true"
+          title="Bật hoặc tắt âm thanh"
+        >
+          <span id="soundLabel">Âm thanh</span>
+        </button>
+
+        <!-- Nút Chế độ Trình chiếu dành cho giáo viên -->
+        <button
+          id="presentationToggleBtn"
+          type="button"
+          class="btn btn-presentation"
+          aria-pressed="false"
+          title="Ẩn hoàn toàn phần cài đặt và đáp án mẫu để trình chiếu"
+        >
+          <span id="presentationLabel">Trình chiếu</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Thanh chuyển đổi 2 khu vực chính (tự ẩn khi bật Chế độ Trình chiếu) -->
+    <nav id="mainTabs" class="main-tabs" role="tablist" aria-label="Khu vực ứng dụng">
+      <button
+        id="tabPlay"
+        type="button"
+        role="tab"
+        class="tab-btn is-active"
+        aria-selected="true"
+        aria-controls="panelPlay"
+        data-tab="play"
+      >
+        <span>Bốc giáo huấn</span>
+      </button>
+      <button
+        id="tabSettings"
+        type="button"
+        role="tab"
+        class="tab-btn"
+        aria-selected="false"
+        aria-controls="panelSettings"
+        data-tab="settings"
+      >
+        <span>Cài đặt</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Nội dung chính -->
+  <main class="app-main">
+    <!-- =====================================================
+         KHU VỰC 2: KHU VỰC CHƠI (VÒNG QUAY & TRẢ LỜI)
+         ===================================================== -->
+    <section id="panelPlay" class="tab-panel is-active" role="tabpanel" aria-labelledby="tabPlay">
+      <!-- Thanh khôi phục nhanh (chỉ hiển thị khi có ô đã bị ẩn khỏi vòng quay) -->
+      <div id="restoreBar" class="play-restore-bar hidden">
+        <button
+          id="restoreRemovedBtn"
+          type="button"
+          class="btn btn-outline-sm"
+          title="Đưa lại tất cả các ô đã ẩn trở về vòng quay"
+        >
+          Khôi phục các ô đã ẩn
+        </button>
+      </div>
+
+      <!-- Sân khấu vòng quay -->
+      <div class="wheel-stage-card">
+        <!-- Trạng thái khi đã loại hết tất cả các ô -->
+        <div id="wheelEmptyState" class="wheel-empty-state hidden">
+          <div class="empty-emoji" aria-hidden="true">🏆</div>
+          <h2>Tuyệt vời! Đã hoàn thành tất cả các ô!</h2>
+          <p>Bạn có thể khôi phục toàn bộ danh sách ô để chơi lại lượt mới hoặc thêm ô mới trong phần Cài đặt.</p>
+          <div class="empty-actions">
+            <button id="emptyRestoreBtn" type="button" class="btn btn-primary btn-lg">
+              Chơi lại từ đầu
+            </button>
+            <button id="emptyGoSettingsBtn" type="button" class="btn btn-secondary btn-lg">
+              Mở Cài đặt
+            </button>
+          </div>
+        </div>
+
+        <!-- Khung chứa vòng quay Canvas + Kim chỉ định + Nút QUAY -->
+        <div id="wheelContainer" class="wheel-container">
+          <div class="wheel-wrapper">
+            <!-- Kim chỉ định ở đỉnh vòng quay (đỏ ruby viền vàng kim hoàng gia sang trọng) -->
+            <div id="wheelPointer" class="wheel-pointer" aria-hidden="true">
+              <svg viewBox="0 0 50 58" width="50" height="58" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="pointerRuby" x1="25" y1="4" x2="25" y2="54" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#F43F5E"/>
+                    <stop offset="55%" stop-color="#BE123C"/>
+                    <stop offset="100%" stop-color="#881337"/>
+                  </linearGradient>
+                  <linearGradient id="pointerGold" x1="6" y1="4" x2="44" y2="54" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#FEF08A"/>
+                    <stop offset="45%" stop-color="#F59E0B"/>
+                    <stop offset="100%" stop-color="#B45309"/>
+                  </linearGradient>
+                </defs>
+                <path d="M25 55L7 21C4.2 15 8.2 6.5 15.2 4.8C18.3 4.1 21.6 3.8 25 3.8C28.4 3.8 31.7 4.1 34.8 4.8C41.8 6.5 45.8 15 43 21L25 55Z" fill="url(#pointerRuby)" stroke="url(#pointerGold)" stroke-width="3.6" stroke-linejoin="round"/>
+                <circle cx="25" cy="18" r="6.5" fill="url(#pointerGold)"/>
+                <circle cx="25" cy="18" r="3" fill="#FFFBEB"/>
+              </svg>
+            </div>
+
+            <!-- Canvas vẽ vòng quay Chiếc nón may mắn -->
+            <canvas id="wheelCanvas" class="wheel-canvas" aria-label="Vòng quay may mắn"></canvas>
+
+            <!-- Nút QUAY tròn ngay tâm vòng quay -->
+            <button
+              id="centerSpinBtn"
+              type="button"
+              class="wheel-center-btn"
+              aria-label="Quay vòng quay"
+            >
+              QUAY
+            </button>
+          </div>
+
+          <!-- Khu vực điều khiển chính bên dưới vòng quay -->
+          <div class="spin-controls">
+            <button id="mainSpinBtn" type="button" class="btn btn-spin">
+              <span id="mainSpinBtnText">NHẬN PHƯỚC NGAY</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         KHU VỰC 1: CÀI ĐẶT ĐÁP ÁN MẪU (GIÁO VIÊN / NGƯỜI TẠO)
+         ===================================================== -->
+    <section id="panelSettings" class="tab-panel" role="tabpanel" aria-labelledby="tabSettings">
+      <!-- Khung cấu hình chung: Cài Đặt Giao Diện & Thương Hiệu -->
+      <div class="settings-card branding-card">
+        <div class="settings-header branding-header">
+          <div>
+            <h2>👑 Cài Đặt Giao Diện &amp; Thương Hiệu</h2>
+            <p class="settings-desc">
+              Tùy chỉnh tiêu đề chính, mô tả phụ và Avatar/Logo góc trái của trang. Mọi thay đổi được lưu bền vững vào trình duyệt (<code>localStorage</code>).
+            </p>
+          </div>
+          <div class="settings-header-tools">
+            <button
+              id="resetBrandingBtn"
+              type="button"
+              class="btn btn-outline-sm"
+              title="Khôi phục Tiêu đề, Mô tả và Avatar mặc định"
+            >
+              Khôi phục mặc định
+            </button>
+          </div>
+        </div>
+
+        <div class="branding-grid">
+          <!-- Cột xem trước & tải Avatar -->
+          <div class="branding-avatar-panel">
+            <div class="branding-avatar-preview" id="settingsAvatarPreviewWrap">
+              <img id="settingsAvatarPreviewImg" class="branding-avatar-img hidden" alt="Xem trước Avatar" />
+              <span id="settingsAvatarFallback" class="branding-avatar-fallback" aria-hidden="true">
+                <svg viewBox="0 0 40 40" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M6 28L9.5 13L16.5 19.5L20 10L23.5 19.5L30.5 13L34 28H6Z" fill="#FFFBEB" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round"/>
+                  <rect x="7" y="29.5" width="26" height="3.2" rx="1.6" fill="#FEF08A" stroke="#B45309" stroke-width="1.4"/>
+                  <circle cx="20" cy="8" r="2.2" fill="#FFFBEB"/>
+                  <circle cx="9" cy="11.5" r="1.8" fill="#FEF08A"/>
+                  <circle cx="31" cy="11.5" r="1.8" fill="#FEF08A"/>
+                </svg>
+              </span>
+            </div>
+
+            <div class="branding-avatar-actions">
+              <label for="brandAvatarPathInput" class="branding-field-label">Đường dẫn Avatar / Logo</label>
+              <input
+                id="brandAvatarPathInput"
+                type="text"
+                class="editor-input"
+                placeholder="images/avatar.png"
+              />
+              <div class="branding-avatar-btns">
+                <input id="brandAvatarFileInput" type="file" accept="image/*" class="sr-only" />
+                <button id="uploadAvatarBtn" type="button" class="btn btn-gold-soft">
+                  Tải ảnh Avatar từ máy
+                </button>
+                <button id="clearAvatarBtn" type="button" class="btn btn-outline-sm">
+                  Dùng vương miện mặc định
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cột nhập Tiêu đề chính & Mô tả phụ -->
+          <div class="branding-fields">
+            <div class="branding-field">
+              <label for="brandTitleInput" class="branding-field-label">Tiêu đề chính (Title)</label>
+              <input
+                id="brandTitleInput"
+                type="text"
+                class="editor-input"
+                placeholder="Vòng Quay Giáo Huấn"
+              />
+            </div>
+
+            <div class="branding-field">
+              <label for="brandSubtitleInput" class="branding-field-label">Mô tả phụ (Subtitle)</label>
+              <input
+                id="brandSubtitleInput"
+                type="text"
+                class="editor-input"
+                placeholder="Hành Trình Khám Phá Vương Quốc Nước Thiên Đàng"
+              />
+            </div>
+
+            <div class="branding-save-row">
+              <button id="saveBrandingBtn" type="button" class="btn btn-gold">
+                Lưu giao diện &amp; thương hiệu
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-header">
+          <div>
+            <h2>⚙️ Cài Đặt Danh Sách Ô &amp; Đáp Án Mẫu</h2>
+            <p class="settings-desc">
+              Nhập tên hiển thị trên từng ô vòng quay và đáp án chính xác tương ứng. Dữ liệu sẽ tự động lưu vào trình duyệt (<code>localStorage</code>) khi bạn bấm <strong>Cập nhật vòng quay</strong>.
+            </p>
+          </div>
+          <div class="settings-header-tools">
+            <button
+              id="maskAnswersBtn"
+              type="button"
+              class="btn btn-outline-sm"
+              aria-pressed="false"
+              title="Tạm che nội dung cột đáp án để tránh lộ khi thao tác gần màn hình"
+            >
+              <span id="maskAnswersText">Che đáp án</span>
+            </button>
+            <button
+              id="resetSampleBtn"
+              type="button"
+              class="btn btn-outline-sm"
+              title="Khôi phục bộ 13 Giáo huấn mặc định"
+            >
+              Nạp 13 Giáo huấn mẫu
+            </button>
+          </div>
+        </div>
+
+        <!-- Tiêu đề cột của bảng nhập liệu -->
+        <div class="editor-table-head" aria-hidden="true">
+          <span class="col-index">#</span>
+          <span class="col-label">Tên ô trên vòng quay</span>
+          <span class="col-image">Hình ảnh minh họa</span>
+          <span class="col-answer">Đáp án mẫu tương ứng</span>
+          <span class="col-action">Thao tác</span>
+        </div>
+
+        <!-- Danh sách các dòng nhập cặp dữ liệu (render bằng JS) -->
+        <div id="itemsEditorList" class="items-editor-list"></div>
+
+        <!-- Các nút hành động cuối bảng cài đặt -->
+        <div class="settings-footer">
+          <button id="addRowBtn" type="button" class="btn btn-secondary">
+            Thêm ô mới
+          </button>
+
+          <div class="settings-save-group">
+            <span id="unsavedIndicator" class="unsaved-badge hidden">
+              Có thay đổi chưa cập nhật
+            </span>
+            <button id="updateWheelBtn" type="button" class="btn btn-primary btn-lg">
+              Cập nhật vòng quay
+            </button>
+          </div>
+        </div>
+
+        <!-- Mẹo nhỏ cho giáo viên -->
+        <div class="teacher-tip">
+          <strong>💡 Mẹo khi trình chiếu trên lớp:</strong>
+          Sau khi bấm <em>"Cập nhật vòng quay"</em>, hãy bấm nút <strong>"Chế độ Trình chiếu / Ẩn đáp án"</strong> ở góc trên bên phải để ẩn hoàn toàn tab cài đặt giúp học sinh không nhìn thấy đáp án mẫu!
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================
+       MODAL NHẬP CÂU TRẢ LỜI & ĐỐI CHIẾU KẾT QUẢ
+       ===================================================== -->
+  <div id="answerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <button id="closeModalBtn" type="button" class="modal-close-btn" aria-label="Đóng hộp thoại">
+        ✕
+      </button>
+
+      <!-- Tiêu đề chúc mừng & huy hiệu số thứ tự nổi bật duy nhất -->
+      <div class="modal-header">
+        <h2 id="modalTitle" class="modal-title">
+          Chúc mừng thiên sứ đã nhận được giáo huấn:
+        </h2>
+        <div id="modalSlotName" class="modal-slot-emblem">Số 1</div>
+        <p class="modal-subtitle">Hãy nhập giáo huấn vào ô bên dưới rồi nhấn hoàn thành nhé!</p>
+      </div>
+
+      <!-- Hình ảnh minh họa rõ nét của ô trúng thưởng (tự ẩn nếu không có ảnh) -->
+      <div id="modalImageWrap" class="modal-image-wrap hidden">
+        <img id="modalSliceImage" class="modal-slice-image" alt="Hình ảnh gợi ý cho ô trúng thưởng" />
+      </div>
+
+      <!-- Form nhập câu trả lời (textarea hỗ trợ câu dài: Enter xác nhận, Shift+Enter xuống dòng) -->
+      <form id="answerForm" class="answer-form" autocomplete="off">
+        <div class="input-group input-group-vertical">
+          <label for="playerAnswerInput" class="sr-only">Nhập giáo huấn của bạn</label>
+          <textarea
+            id="playerAnswerInput"
+            rows="3"
+            class="answer-input answer-textarea"
+            placeholder="Nhập giáo huấn của bạn..."
+            required
+          ></textarea>
+          <div class="answer-form-footer">
+            <button id="checkAnswerBtn" type="submit" class="btn btn-primary btn-check">
+              Hoàn thành
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Khung phản hồi ĐÚNG / SAI (không kèm icon/sticker) -->
+      <div id="feedbackBox" class="feedback-box hidden" role="status" aria-live="polite">
+        <div id="feedbackIcon" class="feedback-icon hidden" aria-hidden="true"></div>
+        <div class="feedback-content">
+          <h3 id="feedbackTitle" class="feedback-title"></h3>
+          <p id="feedbackMessage" class="feedback-message hidden"></p>
+        </div>
+      </div>
+
+      <!-- Khung đối chiếu lỗi theo từng từ (chỉ hiện khi bấm "Kiểm tra lỗi") -->
+      <div id="revealAnswerBox" class="reveal-answer-box hidden">
+        <div class="reveal-header">
+          <span class="reveal-label">Đối chiếu giáo huấn:</span>
+          <div class="diff-legend" aria-hidden="true">
+            <span class="legend-item"><span class="legend-dot legend-ok"></span>Đúng</span>
+            <span class="legend-item"><span class="legend-dot legend-miss"></span>Thiếu / Sai</span>
+          </div>
+        </div>
+        <div id="revealedAnswerText" class="reveal-value diff-answer-text"></div>
+        <div id="extraWordsNote" class="extra-words-note hidden"></div>
+      </div>
+
+      <!-- Nút hành động phụ khi trả lời SAI (tối giản, không icon) -->
+      <div id="wrongActions" class="modal-actions hidden">
+        <button id="retryAnswerBtn" type="button" class="btn btn-secondary">
+          Nhập lại
+        </button>
+        <button id="showSampleAnswerBtn" type="button" class="btn btn-warning">
+          Kiểm tra lỗi
+        </button>
+      </div>
+
+      <!-- Nút hành động sau khi kiểm tra lỗi trong Popup 1 -->
+      <div id="postResultActions" class="modal-actions hidden">
+        <button id="continueSpinBtn" type="button" class="btn btn-primary">
+          Tiếp tục quay
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================
+       POPUP 2: MODAL CHÚC MỪNG RIÊNG BIỆT (CHỈ HIỆN KHI TRẢ LỜI ĐÚNG)
+       ===================================================== -->
+  <div id="congratsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="congratsTitle">
+    <div class="modal-card congrats-modal-card">
+      <div class="congrats-accent-bar" aria-hidden="true"></div>
+      <div class="congrats-body">
+        <h2 id="congratsTitle" class="congrats-title">Chúc phước nhiều!</h2>
+        <div class="congrats-divider" aria-hidden="true"></div>
+      </div>
+      <div class="congrats-actions">
+        <button id="congratsContinueBtn" type="button" class="btn btn-gold btn-lg">
+          Tiếp tục quay
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Khung thông báo nhanh (Toast) -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
